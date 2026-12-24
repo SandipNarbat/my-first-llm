@@ -1,80 +1,90 @@
 # my-first-llm
 
-My first LLM project: a basic command-line chatbot in Node.js, with
-zero dependencies. It talks to any OpenAI-compatible chat API, and it
-also runs in a simple demo mode with no API key, so you can try it
-immediately.
+Building and training our own custom LLM **from scratch** — tokenizer,
+transformer, training loop, and generation, all written by hand.
+No pretrained weights, no model APIs for the core project.
 
-## Requirements
+## Roadmap
 
-- Node.js 18 or newer (for the built-in `fetch`)
+- [x] **Phase 1: Tiny GPT** — character-level GPT (~10.7M parameters)
+      trained end to end on a small corpus. Proves the full loop:
+      tokenizer -> transformer -> training -> checkpoint -> sampling.
+- [ ] **Phase 2: BPE tokenizer + bigger data** — train our own
+      byte-pair tokenizer, scale the model and dataset up.
+- [ ] **Phase 3: Longer pretraining + chat fine-tuning** — resumable
+      checkpoints, evaluation, then teach it to chat.
 
-## Run it in demo mode (no API key)
+Honest expectations: training runs on a free cloud GPU (Colab/Kaggle),
+so this is a small model, not a ChatGPT-class one. The win is owning
+and understanding every part of the pipeline.
+
+## Phase 1: train the tiny GPT
+
+### Option A: Google Colab (free GPU, recommended)
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/SandipNarbat/my-first-llm/blob/main/notebooks/train_tiny_gpt_colab.ipynb)
+
+Open the notebook, set **Runtime -> Change runtime type -> GPU**,
+then run all cells. It clones this repo, trains for 5000 steps on
+Tiny Shakespeare, generates sample text, and lets you download the
+checkpoint before the runtime disconnects.
+
+### Option B: locally
 
 ```bash
-npm start
+pip install -r requirements.txt
+python train.py
+python generate.py --prompt "ROMEO:" --max-new-tokens 500
 ```
 
-Demo mode uses a few hard-coded replies. It is not an LLM; it just
-proves the chat loop works.
+`train.py` downloads the Tiny Shakespeare corpus (~1.1M characters)
+to `data/input.txt` on first run and saves the best checkpoint to
+`checkpoints/tiny_gpt.pt`. On CPU it works but is slow; shrink it
+for a quick smoke run:
 
-## Run it with a real LLM
-
-1. Copy the example environment file:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-2. Edit `.env` and set your API key:
-
-   ```text
-   OPENAI_API_KEY=your-api-key-here
-   OPENAI_MODEL=gpt-4o-mini
-   ```
-
-3. Start the chatbot:
-
-   ```bash
-   npm start
-   ```
-
-Never commit your `.env` file or share your API key. `.env` is
-already listed in `.gitignore`.
-
-### Use a local model instead (free)
-
-Any OpenAI-compatible server works. For example, with
-[Ollama](https://ollama.com) running locally:
-
-```text
-OPENAI_API_KEY=ollama
-OPENAI_BASE_URL=http://localhost:11434/v1
-OPENAI_MODEL=llama3.1
+```bash
+python train.py --max-iters 100 --n-layer 2 --n-head 2 --n-embd 64 --batch-size 16
 ```
 
-## Commands
+### Train on your own text
 
-- `/help` - show the available commands
-- `/clear` - forget the conversation so far
-- `/exit` - quit
+```bash
+python train.py --data path/to/your.txt
+```
+
+Any plain-text file works. The tokenizer vocabulary is built from
+whatever characters appear in it.
+
+### Resume after a disconnect
+
+Free GPUs disconnect. Resume from the saved checkpoint:
+
+```bash
+python train.py --resume checkpoints/tiny_gpt.pt --max-iters 10000
+```
 
 ## How it works
 
-The whole chatbot is in `src/chatbot.js`:
+- `tiny_gpt/tokenizer.py` — character-level tokenizer from scratch:
+  every distinct character is one token.
+- `tiny_gpt/model.py` — the GPT itself: token + position embeddings,
+  pre-norm transformer blocks with causal multi-head self-attention
+  and MLPs, weight-tied output head, temperature/top-k sampling.
+  Default config: 6 layers, 6 heads, 384 embedding width, 256-token
+  context, about 10.7M parameters.
+- `train.py` — 90/10 train/val split, AdamW, warmup + cosine LR
+  decay, gradient clipping, mixed precision on GPU, best-checkpoint
+  saving by validation loss.
+- `generate.py` — load a checkpoint and sample text from a prompt.
+- `tests/test_model.py` — smoke tests: `python tests/test_model.py`.
 
-1. It keeps a `history` array of messages: one `system` prompt, then
-   alternating `user` and `assistant` messages. That array is how the
-   model remembers the conversation.
-2. Each time you type a message, it is added to `history` and the
-   full history is sent to the model's `/chat/completions` endpoint.
-3. The model's reply is printed and added to `history`, so the next
-   answer can build on it.
-4. History is trimmed to the last 20 messages so requests stay small.
+The model learns one task: predict the next character. Early samples
+are gibberish; as validation loss falls, the output starts to look
+like the training text — real words, then speaker names, line breaks,
+and Shakespeare-flavoured dialogue.
 
-## Next steps to try
+## Also in this repo
 
-- Change `SYSTEM_PROMPT` to give the bot a personality.
-- Add streaming so replies appear word by word.
-- Save the conversation to a file.
-- Build a small web UI on top of the same `askLLM` function.
+`src/chatbot.js` is a small Node.js chatbot that calls an
+OpenAI-compatible API. It was a warm-up exercise; the from-scratch
+model above is the actual project.
