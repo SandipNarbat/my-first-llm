@@ -1,0 +1,13 @@
+{
+  "name": "my-first-llm",
+  "version": "0.1.0",
+  "description": "My first LLM project: a basic command-line chatbot",
+  "private": true,
+  "scripts": {
+    "start": "node src/chatbot.js",
+    "check": "node --check src/chatbot.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
