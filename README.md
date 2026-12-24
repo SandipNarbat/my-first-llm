@@ -83,6 +83,33 @@ are gibberish; as validation loss falls, the output starts to look
 like the training text — real words, then speaker names, line breaks,
 and Shakespeare-flavoured dialogue.
 
+## Phase 1 results (24 December 2026)
+
+First training run completed on a free Colab GPU. Best checkpoint:
+**iteration 1750, validation loss 1.4723** (random guessing is ~4.17).
+The best checkpoint came before the full 5000 steps, a sign the model
+starts overfitting this small corpus after that point.
+
+Sample generated from the prompt `ROMEO:`:
+
+```text
+ROMEO:
+All that I would follow you then you bury to take
+On the cause of the business of her back.
+
+Nurse:
+Away! what fast? what must be so to that?
+
+JULIET:
+I long then weep, I hear, is this vain, and the next gods
+between in your presence convey'd up in so her years?
+```
+
+Real words, speaker names, dialogue structure, and punctuation are all
+learned from scratch, character by character. Meaning is still
+nonsense at this scale, which is exactly what Phase 2 (BPE tokenizer,
+more data, bigger model) is for.
+
 ## Also in this repo
 
 `src/chatbot.js` is a small Node.js chatbot that calls an
